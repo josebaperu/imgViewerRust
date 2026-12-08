@@ -402,6 +402,169 @@ mod tests {
     }
 
     #[test]
+    fn jpeg_extensions_round_trip_through_the_decoder() {
+        for name in ["ext.jpg", "ext.jpeg", "ext.jpe", "ext.JFIF"] {
+            let path = temp_path(name);
+            let rgb = image::RgbImage::from_pixel(4, 3, image::Rgb([12, 80, 200]));
+            DynamicImage::ImageRgb8(rgb)
+                .save_with_format(&path, ImageFormat::Jpeg)
+                .unwrap();
+            assert!(
+                crate::gallery::is_image_path(&path),
+                "{name} should be offered as an image"
+            );
+            let decoded = load_path(&path).unwrap_or_else(|err| panic!("{name}: {err}"));
+            assert_eq!(decoded.format, "JPEG", "{name}");
+            assert_eq!((decoded.original_width, decoded.original_height), (4, 3));
+            assert_eq!(decoded.frames.len(), 1);
+            let pixel = decoded.frames[0].rgba.get_pixel(1, 1).0;
+            assert_eq!(pixel[3], 255, "{name} {pixel:?}");
+            assert!((pixel[0] as i16 - 12).abs() < 12, "{name} {pixel:?}");
+            assert!((pixel[1] as i16 - 80).abs() < 12, "{name} {pixel:?}");
+            assert!((pixel[2] as i16 - 200).abs() < 12, "{name} {pixel:?}");
+            let _ = fs::remove_file(&path);
+        }
+    }
+
+    /// Decode real JPEGs from ~/Pictures (or IMGVIEWER_JPEG_DIR).
+    /// Skips when that folder is missing or has no JPEGs, unless the
+    /// directory was requested explicitly.
+    #[test]
+    fn decodes_jpegs_from_home_pictures() {
+        let explicit = std::env::var_os("IMGVIEWER_JPEG_DIR").map(std::path::PathBuf::from);
+        let root = explicit.clone().or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join("Pictures"))
+        });
+        let Some(root) = root else {
+            return;
+        };
+        if !root.is_dir() {
+            assert!(
+                explicit.is_none(),
+                "JPEG dir does not exist: {}",
+                root.display()
+            );
+            return;
+        }
+
+        let mut paths = Vec::new();
+        collect_jpegs(&root, &mut paths, 0);
+        paths.sort();
+        if paths.is_empty() {
+            assert!(explicit.is_none(), "no JPEG files under {}", root.display());
+            return;
+        }
+
+        for path in &paths {
+            assert!(
+                crate::gallery::is_image_path(path),
+                "gallery skipped {}",
+                path.display()
+            );
+            let gallery = crate::gallery::from_path(path)
+                .unwrap_or_else(|err| panic!("gallery {}: {err}", path.display()));
+            assert!(
+                gallery.paths.iter().any(|candidate| candidate == path),
+                "opened gallery does not include {}",
+                path.display()
+            );
+            let decoded = load_path(path)
+                .unwrap_or_else(|err| panic!("failed to decode {}: {err}", path.display()));
+            assert_eq!(decoded.format, "JPEG", "{}", path.display());
+            assert_eq!(decoded.frames.len(), 1, "{}", path.display());
+            assert!(decoded.original_width > 0 && decoded.original_height > 0);
+            let frame = &decoded.frames[0].rgba;
+            assert_eq!(frame.dimensions(), (decoded.width, decoded.height));
+            let sample = frame.get_pixel(frame.width() / 2, frame.height() / 2).0;
+            assert_eq!(sample[3], 255, "jpeg alpha {}", path.display());
+            let corner = frame.get_pixel(0, 0).0;
+            assert!(
+                frame.pixels().any(|px| px.0 != corner),
+                "decoded a flat image: {}",
+                path.display()
+            );
+
+            if let Some((width, height)) = system_oriented_size(path) {
+                assert_eq!(
+                    (decoded.original_width, decoded.original_height),
+                    (width, height),
+                    "size mismatch for {}",
+                    path.display()
+                );
+            }
+        }
+    }
+
+    fn collect_jpegs(dir: &Path, out: &mut Vec<std::path::PathBuf>, depth: u32) {
+        if depth > 6 || out.len() >= 40 {
+            return;
+        }
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            if out.len() >= 40 {
+                return;
+            }
+            let name = entry.file_name();
+            if name.to_string_lossy().starts_with('.') {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let path = entry.path();
+            if meta.is_dir() {
+                collect_jpegs(&path, out, depth + 1);
+            } else if meta.is_file() && is_jpeg_ext(&path) {
+                out.push(path);
+            }
+        }
+    }
+
+    fn is_jpeg_ext(path: &Path) -> bool {
+        path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "jpg" | "jpeg" | "jpe" | "jfif"
+            )
+        })
+    }
+
+    /// Pixel size after EXIF orientation, from macOS `sips`. `None` when sips
+    /// is unavailable.
+    fn system_oriented_size(path: &Path) -> Option<(u32, u32)> {
+        let output = std::process::Command::new("sips")
+            .args(["-g", "pixelWidth", "-g", "pixelHeight", "-g", "orientation", "--"])
+            .arg(path)
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        let mut width = None;
+        let mut height = None;
+        let mut orientation = None;
+        for line in text.lines() {
+            let line = line.trim();
+            if let Some(rest) = line.strip_prefix("pixelWidth:") {
+                width = rest.trim().parse().ok();
+            } else if let Some(rest) = line.strip_prefix("pixelHeight:") {
+                height = rest.trim().parse().ok();
+            } else if let Some(rest) = line.strip_prefix("orientation:") {
+                orientation = rest.trim().parse().ok();
+            }
+        }
+        let (mut width, mut height) = (width?, height?);
+        // Orientations 5–8 transpose the stored axes.
+        if matches!(orientation, Some(5 | 6 | 7 | 8)) {
+            std::mem::swap(&mut width, &mut height);
+        }
+        Some((width, height))
+    }
+
+    #[test]
     fn format_bytes_uses_binary_units() {
         assert_eq!(format_bytes(0), "0 B");
         assert_eq!(format_bytes(512), "512 B");
