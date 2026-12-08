@@ -1,0 +1,27 @@
+[package]
+name = "imgviewer"
+version = "1.0.0"
+edition = "2024"
+description = "Native macOS image viewer"
+license = "MIT"
+publish = false
+
+[lib]
+name = "imgviewer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "imgviewer"
+path = "src/main.rs"
+required-features = ["gui"]
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe", "dep:rfd"]
+
+[dependencies]
+eframe = { version = "0.38", optional = true }
+rfd = { version = "0.15", optional = true }
+
+[profile.release]
+strip = true
