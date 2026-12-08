@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Image Viewer</string>
+	<key>CFBundleExecutable</key>
+	<string>imgviewer</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.imgviewer.ImageViewer</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Image Viewer</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.photography</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Image Viewer</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Image</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.png</string>
+				<string>public.jpeg</string>
+				<string>com.compuserve.gif</string>
+				<string>public.tiff</string>
+				<string>com.microsoft.bmp</string>
+				<string>com.microsoft.ico</string>
+				<string>public.webp</string>
+				<string>public.avif</string>
+				<string>org.webmproject.webp</string>
+			</array>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>png</string>
+				<string>apng</string>
+				<string>jpg</string>
+				<string>jpeg</string>
+				<string>jpe</string>
+				<string>jfif</string>
+				<string>gif</string>
+				<string>webp</string>
+				<string>bmp</string>
+				<string>dib</string>
+				<string>ico</string>
+				<string>tiff</string>
+				<string>tif</string>
+				<string>tga</string>
+				<string>qoi</string>
+				<string>pnm</string>
+				<string>pbm</string>
+				<string>pgm</string>
+				<string>ppm</string>
+				<string>pam</string>
+				<string>hdr</string>
+				<string>exr</string>
+				<string>ff</string>
+				<string>dds</string>
+				<string>avif</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

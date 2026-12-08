@@ -1,0 +1,25 @@
+[package]
+name = "imgviewer"
+version = "0.1.0"
+edition = "2021"
+description = "A native Mac image viewer"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+eframe = "0.38"
+image = "0.25"
+rfd = "0.18"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSMenu", "NSMenuItem"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSObject", "NSString", "NSURL"] }
+
+[dev-dependencies]
+gif = "0.13"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
